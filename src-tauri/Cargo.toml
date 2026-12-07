@@ -1,8 +1,8 @@
 [package]
 name = "file-split"
 version = "0.1.0"
-description = "A Tauri App"
-authors = ["you"]
+description = "一个简单的文件分割工具"
+authors = ["苏征辉"]
 edition = "2024"
 
 # See more keys and their definitions at https://doc.rust-lang.org/cargo/reference/manifest.html
@@ -18,10 +18,15 @@ crate-type = ["staticlib", "cdylib", "rlib"]
 tauri-build = { version = "2", features = [] }
 
 [dependencies]
-tauri = { version = "2", features = [] }
+tauri = { version = "2", features = ["tray-icon"] }
 tauri-plugin-opener = "2"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
+tauri-plugin-dialog = "2"
+calamine = "0.40.0"
+encoding_rs = "0.8"
+rust_xlsxwriter = { version = "0.105.0", features = ["constant_memory"] }
+chardetng = "1.0.0"
 
 
 # Read the optimization guideline for more details: https://tauri.app/concept/size/#cargo-configuration
