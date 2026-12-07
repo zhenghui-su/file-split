@@ -204,6 +204,12 @@ input:focus-visible {
 	font-size: 13px;
 }
 
+.split-form .delete-source-checkbox {
+	align-self: flex-start;
+	align-items: center;
+	min-block-size: 44px;
+}
+
 progress {
 	display: block;
 	width: 100%;

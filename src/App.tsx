@@ -5,7 +5,7 @@ import {
 	InboxOutlined,
 	FolderOpenOutlined,
 } from '@ant-design/icons';
-import { Button, ConfigProvider, Form, Input, InputNumber, Radio } from 'antd';
+import { Button, Checkbox, ConfigProvider, Form, Input, InputNumber, Radio } from 'antd';
 import { Channel, invoke, isTauri } from '@tauri-apps/api/core';
 import { getCurrentWebview } from '@tauri-apps/api/webview';
 import { open } from '@tauri-apps/plugin-dialog';
@@ -25,11 +25,16 @@ type FileInfo = {
 
 type Mode = 'parts' | 'lines';
 type Operation = 'idle' | 'choosing' | 'inspecting' | 'splitting';
-type SplitResult = { files: number; deletionError: string | null };
+type SplitResult = {
+	files: number;
+	sourceDeleted: boolean;
+	deletionError: string | null;
+};
 type CompletedSplit = SplitResult & { directory: string; lines: number };
 type SplitSettings = Record<Mode, number | null> & {
 	startNumber: number | null;
 	baseName: string;
+	deleteSource: boolean;
 };
 
 const initialSettings: SplitSettings = {
@@ -37,6 +42,7 @@ const initialSettings: SplitSettings = {
 	lines: 250000,
 	startNumber: 1,
 	baseName: '',
+	deleteSource: true,
 };
 const invalidName = /[\\/:*?"<>|\p{Cc}]/u;
 const numberFormat = new Intl.NumberFormat('zh-CN');
@@ -204,6 +210,7 @@ function App() {
 					dataLines: source.dataLines,
 					outputDirectory: directory,
 					baseName: values.baseName.trim(),
+					deleteSource: values.deleteSource,
 					startNumber: firstNumber,
 					mode,
 					amount: splitAmount,
@@ -405,6 +412,12 @@ function App() {
 						</div>
 					</Form.Item>
 
+					<Form.Item name='deleteSource' valuePropName='checked' noStyle>
+						<Checkbox className='delete-source-checkbox'>
+							分割完成后删除源文件
+						</Checkbox>
+					</Form.Item>
+
 					<span className='visually-hidden' role='status'>
 						{source && operation === 'idle'
 							? `已读取 ${source.name}${source.extension}，共 ${formatRows(source.lines)}`
@@ -427,7 +440,9 @@ function App() {
 							{formatRows(result.lines)}。
 							{result.deletionError
 								? `源文件删除失败：${result.deletionError}`
-								: '源文件已删除'}
+								: result.sourceDeleted
+									? '源文件已删除'
+									: '源文件已保留'}
 						</p>
 					)}
 					<footer className='actions'>

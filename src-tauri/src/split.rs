@@ -34,6 +34,7 @@ pub struct SplitRequest {
     data_lines: u64,
     output_directory: String,
     base_name: String,
+    delete_source: bool,
     start_number: u64,
     mode: Mode,
     amount: u64,
@@ -50,6 +51,7 @@ enum Mode {
 #[serde(rename_all = "camelCase")]
 pub struct SplitResult {
     files: u64,
+    source_deleted: bool,
     deletion_error: Option<String>,
 }
 
@@ -174,9 +176,14 @@ pub fn run(request: SplitRequest, mut progress: impl FnMut(u64)) -> Result<Split
 
     // All fragments are saved. If deleting the source fails, keep the completed output.
     outputs.keep = true;
-    let deletion_error = fs::remove_file(source).err().map(|error| error.to_string());
+    let deletion_error = if request.delete_source {
+        fs::remove_file(source).err().map(|error| error.to_string())
+    } else {
+        None
+    };
     Ok(SplitResult {
         files: parts,
+        source_deleted: request.delete_source && deletion_error.is_none(),
         deletion_error,
     })
 }
@@ -377,6 +384,7 @@ mod tests {
             data_lines: info.data_lines,
             output_directory: directory.0.to_str().unwrap().to_owned(),
             base_name: "结果".into(),
+            delete_source: true,
             start_number: 20,
             mode,
             amount,
@@ -397,6 +405,7 @@ mod tests {
         let result = run(request, |_| {}).unwrap();
 
         assert_eq!(result.files, 2);
+        assert!(result.source_deleted);
         assert!(result.deletion_error.is_none());
         assert!(!source.exists());
         assert_eq!(
@@ -406,6 +415,29 @@ mod tests {
         assert_eq!(
             fs::read_to_string(directory.0.join("结果-21.csv")).unwrap(),
             "\u{feff}name,note\r\n王五,ok\r\n赵六,ok",
+        );
+    }
+
+    #[test]
+    fn preserves_source_when_deletion_is_unchecked() {
+        let directory = TestDirectory::new();
+        let source = directory.source("table.txt", b"first\nsecond\n");
+        let mut request = request(&source, &directory, Mode::Lines, 1);
+        request.delete_source = false;
+
+        let result = run(request, |_| {}).unwrap();
+
+        assert_eq!(result.files, 2);
+        assert!(!result.source_deleted);
+        assert!(result.deletion_error.is_none());
+        assert_eq!(fs::read(source).unwrap(), b"first\nsecond\n");
+        assert_eq!(
+            fs::read(directory.0.join("结果-20.txt")).unwrap(),
+            b"first\n"
+        );
+        assert_eq!(
+            fs::read(directory.0.join("结果-21.txt")).unwrap(),
+            b"second\n"
         );
     }
 
